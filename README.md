@@ -9,13 +9,13 @@ Android stays on slot A, Denial runs from slot B.
 
 | Component | Status |
 | --- | --- |
-| Boot | Works, from slot B |
+| Boot | Works, through setup to the home screen |
 | Display | Works |
 | Touch | Works |
 | Storage, USB | Works |
 | Battery level | Works |
 | Charging | Untested, limited to 4.2 V and about 1.1 A |
-| GPU | Untested |
+| GPU, brightness | Untested |
 | Flashlight | Untested |
 | Wi-Fi, Bluetooth | Not working yet |
 | Audio | Not working yet |
@@ -25,45 +25,72 @@ Android stays on slot A, Denial runs from slot B.
 | Vibration | Not working yet |
 | Suspend | Not working yet |
 
-## Downloads
+Tested on one phone, board `MP1.0`, since 31 December 2026. This list changes as
+parts start to work.
 
-| File | Holds |
+## Install
+
+**Everything here erases the phone.** Pick one of these:
+
+1. [Denial only, by hand](#1-denial-only-by-hand)
+2. [Denial beside Android, by hand](#2-denial-beside-android-by-hand)
+3. [Denial only, with the script](#3-denial-only-with-the-script)
+4. [Denial beside Android, with the script](#4-denial-beside-android-with-the-script)
+
+By hand you type ordinary `fastboot` commands. For Denial only, that is all there is
+to it. Beside Android the storage has to be split, which by hand is long and easy to
+get wrong, so the script is recommended there. It is optional: a download that runs
+the same steps and checks the phone before each one.
+
+## Prepare the phone
+
+For all four ways:
+
+1. Back up what you want to keep.
+2. Unlock the bootloader. **This erases the phone.** In Android open *Settings*,
+   *About phone* and tap *Build number* seven times. Then turn on *OEM unlocking* in
+   *System*, *Developer options*. Enter the bootloader as described below, run
+   `fastboot flashing unlock`, choose *Unlock the bootloader* on the phone with a
+   volume key and confirm with Power.
+3. Install [GrapheneOS](https://grapheneos.org/install/web) 2026122600, the tested
+   release. **Do not lock the bootloader** at the end. If the phone ran another
+   system before, let GrapheneOS install one update too, so that both slots have
+   the same bootloader.
+4. Start Android once, and turn off *System Updater* in its settings (*Apps*, *See
+   all apps*, menu, *Show system*). An Android update would overwrite Denial's slot.
+5. Charge the phone to 60 % or more.
+
+The computer needs `fastboot`, from Android's platform tools. For splitting the
+storage and for the script it has to run Linux.
+
+**To enter the bootloader,** hold Power and Volume Down until "Fastboot Mode"
+appears. This can take half a minute. Then connect the phone to the computer.
+
+## 1. Denial only, by hand
+
+All commands are typed in a terminal on the computer.
+
+**Download** these and put the six images into one folder:
+
+| File | Take from it |
 | --- | --- |
-| [komodo-boot-4.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-4/komodo-boot-4.zip) | `boot.img`, the kernel; `SHA256SUMS` |
-| [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img` and `userdata.img`, from Denial |
-| [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img` and `vendor_kernel_boot.img`, from GrapheneOS |
+| [komodo-boot-4.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-4/komodo-boot-4.zip) | `boot.img` |
+| [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img`, `userdata.img` |
+| [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img`, `vendor_kernel_boot.img` |
 
-Unpack them and put the six images into one folder. You also need `fastboot`,
-from Android's platform tools.
-
-## Before you start
-
-**Installing erases all data on the phone.** Back up what you want to keep.
-
-- Unlock the bootloader.
-- Install [GrapheneOS](https://grapheneos.org/install/web) 2026122600, the tested
-  release, start it once, and do not lock the bootloader. Both slots need the
-  same bootloader version: if the phone came from another system, let GrapheneOS
-  install one update as well.
-- Turn off *System Updater* in Android. An Android update writes slot B.
-- Charge the phone to 60 % or more.
-
-Turn the phone off, then hold Power and Volume Down until the bootloader appears.
-Connect it to the computer and check it:
+**Check the phone.** Enter the bootloader. These have to answer `komodo`, `yes`, `a`,
+`MP1.0` or `PVT1.0`, and `ripcurrentpro-17.0-16433847`. If one does not, stop here:
 
 ```sh
 fastboot getvar product
 fastboot getvar unlocked
 fastboot getvar current-slot
 fastboot getvar hw-revision
+fastboot getvar version-bootloader
 ```
 
-It has to say `komodo`, `yes` and `a`. The hardware revision has to be `MP1.0` or
-`PVT1.0`.
-
-## Install
-
-From the bootloader:
+**Write Denial's startup files** to slot B, from the folder with the images. Go on
+only if every line ends with `OKAY`:
 
 ```sh
 fastboot flash dtbo_b dtbo.img
@@ -75,29 +102,239 @@ fastboot set_active b
 fastboot reboot
 ```
 
-Leave the cable in. The phone stops at Denial's install screen, which says "Waiting
-for fastboot". This erases Android's data:
+Leave the cable in. After up to a minute the phone shows the install screen: "Denial
+OS" and "Waiting for fastboot".
+
+**Write Denial.** This erases Android's data:
 
 ```sh
 fastboot flash userdata userdata.img
 fastboot reboot
 ```
 
-For SSH, flash your public key before the last `fastboot reboot`:
+Go on with [First start](#first-start).
+
+## 2. Denial beside Android, by hand
+
+Android keeps 60 GB and Denial gets the rest.
+
+> [!WARNING]
+> This writes the partition table. With a wrong one the phone starts nothing but its
+> bootloader until GrapheneOS is installed again. These commands were tested in an
+> emulator, the script's split on a real phone. If any command prints an error, or a
+> result differs from what is written here, stop.
+
+**Get to the install screen.** Do section 1 up to "Leave the cable in", and do not
+write Denial yet.
+
+**Open SSH.** The install screen has a root shell on the USB cable. Open it with
+`sudo screen /dev/ttyACM0`, press Enter, and type this with your own public key, from
+`~/.ssh/id_ed25519.pub`, between the quotes:
 
 ```sh
-fastboot flash ssh-key ~/.ssh/id_ed25519.pub
+mkdir -p /root/.ssh
+echo 'YOUR PUBLIC KEY' > /root/.ssh/authorized_keys
+chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys
 ```
 
-After setup, `ssh YOU@10.77.71.2` reaches the phone over USB.
+Leave `screen` with Ctrl+A, then K, then Y. Everything from here on is typed on the
+computer, in `bash`, in one terminal and in a new, empty folder.
 
-On a phone that has a partition named `denial`, use
-`fastboot flash denial userdata.img` instead. Android then keeps its data.
+**Connect to it.** The computer has to give itself an address on the cable. Leave out
+the line with `nmcli` if the computer does not have NetworkManager:
+
+```sh
+CARD=$(ip -o link | sed -n '/02:69:71:ad:8b:01/s/^[0-9]*: \([^:]*\):.*/\1/p')
+sudo nmcli device set $CARD managed no
+sudo ip address add 10.77.71.1/30 dev $CARD
+sudo ip link set $CARD up
+```
+
+```sh
+SSH="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+phone() { $SSH -n root@10.77.71.2 "$@"; }
+send() { $SSH root@10.77.71.2 "$@"; }
+phone 'grep -lx PARTNAME=userdata /sys/class/block/sd*/uevent; cat /sys/block/sda/queue/logical_block_size'
+```
+
+The last one has to print `/sys/class/block/sda34/uevent` and `4096`.
+
+**Save what only your phone has.** Keep these files, and keep them private:
+
+```sh
+for name in efs efs_backup modem_userdata persist devinfo mfg_data; do
+  phone "for b in /sys/class/block/sd*; do grep -qx PARTNAME=$name \$b/uevent && cat /dev/\${b##*/}; done" > $name.img
+done
+ls -l *.img
+```
+
+None of the six may be empty.
+
+**Copy the partition table** into an empty image of the same size. It takes no real
+room:
+
+```sh
+BLOCKS=$(( $(phone cat /sys/block/sda/size) / 8 ))
+phone "dd if=/dev/sda bs=4096 count=6" > old-head.bin
+phone "dd if=/dev/sda bs=4096 skip=$((BLOCKS - 5)) count=5" > old-tail.bin
+truncate -s $((BLOCKS * 4096)) disk.img
+dd if=old-head.bin of=disk.img conv=notrunc
+dd if=old-tail.bin of=disk.img bs=4096 seek=$((BLOCKS - 5)) conv=notrunc
+```
+
+**Change the copy.** 15728640 blocks are 60 GB for Android:
+
+```sh
+LOOP=$(sudo losetup -b 4096 -f --show disk.img)
+sudo sfdisk --dump $LOOP > old.txt
+sed -e 's/^table-length:.*/table-length: 35/' -e '/name="userdata"/s/size= *[0-9]*/size=15728640/' old.txt > new.txt
+echo 'name="denial"' >> new.txt
+sudo sfdisk -q --no-reread --no-tell-kernel $LOOP < new.txt
+sudo sfdisk --verify $LOOP
+sudo sfdisk -l -o Device,Start,Size,Name $LOOP | tail -n 3
+sudo losetup -d $LOOP
+```
+
+It has to say "No errors detected", and end with these three. If `denial` is missing,
+stop:
+
+```
+/dev/loop0p33   367078  7.9G super
+/dev/loop0p34  2449894   60G userdata
+/dev/loop0p35 18178560  169G denial
+```
+
+**Write it to the phone.** Do not unplug or restart it until the check below is done:
+
+```sh
+dd if=disk.img of=new-head.bin bs=4096 skip=1 count=5
+dd if=disk.img of=new-tail.bin bs=4096 skip=$((BLOCKS - 5)) count=5
+send "dd of=/dev/sda bs=4096 seek=$((BLOCKS - 5)) conv=notrunc,fsync" < new-tail.bin
+send "dd of=/dev/sda bs=4096 seek=1 conv=notrunc,fsync" < new-head.bin
+phone "sync; blockdev --flushbufs /dev/sda; dd if=/dev/sda bs=4096 skip=1 count=5" | cmp - new-head.bin && echo HEAD GOOD
+phone "dd if=/dev/sda bs=4096 skip=$((BLOCKS - 5)) count=5" | cmp - new-tail.bin && echo TAIL GOOD
+```
+
+Both have to say `GOOD`. If not, leave the phone on and put the old table back:
+
+```sh
+send "dd of=/dev/sda bs=4096 conv=notrunc,fsync" < old-head.bin
+send "dd of=/dev/sda bs=4096 seek=$((BLOCKS - 5)) conv=notrunc,fsync" < old-tail.bin
+```
+
+**Start Android in its smaller storage.** Enter the bootloader. The first command has
+to print a size, not an error:
+
+```sh
+fastboot getvar partition-size:denial
+fastboot erase userdata
+fastboot erase metadata
+fastboot set_active a
+fastboot reboot
+```
+
+Go through Android's setup, choose *Continue without locking*, and turn off *System
+Updater* again.
+
+**Write Denial.** Enter the bootloader and start the install screen again:
+
+```sh
+fastboot set_active b
+fastboot reboot
+```
+
+When it says "Waiting for fastboot", go back to the folder with the images and write
+Denial to its own partition. Android's storage is not touched:
+
+```sh
+fastboot flash denial userdata.img
+fastboot reboot
+```
+
+Go on with [First start](#first-start).
+
+## 3. Denial only, with the script
+
+On a computer with Linux, `fastboot`, `python3`, `curl`, `unzip`, `ssh` and 15 GB of
+free space. The script is in the folder [scripts](scripts), and the download has the
+kernel with it. `./go get` fetches the rest:
+
+```sh
+curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-4/komodo-scripts-4.zip
+unzip komodo-scripts-4.zip
+cd denial-komodo
+./go get
+```
+
+Before a step changes the phone, it asks for a word in capital letters. Anything else
+stops it.
+
+1. Enter the bootloader and run these, one after the other. The second asks for
+   `SIDE-B`, the third for `START-B`:
+
+   ```sh
+   ./go check
+   ./go write
+   ./go start
+   ```
+
+2. When the phone says "Waiting for fastboot", save what only your phone has. The copy
+   is in `~/komodo-backup`. Keep it private:
+
+   ```sh
+   ./go backup
+   ```
+
+3. Write Denial. This erases Android's data and asks for `ERASE-DATA`:
+
+   ```sh
+   ./go system
+   ```
+
+4. Enter the bootloader and start Denial with `./go start`.
+
+Go on with [First start](#first-start).
+
+## 4. Denial beside Android, with the script
+
+Android keeps 60 GB and Denial gets the rest.
+
+1. Do section 3 up to and with `./go backup`.
+2. Split the storage. It shows the old and the new sizes and asks for `write`. For
+   another size, add the GB for Android, as in `./go split 100`:
+
+   ```sh
+   ./go split
+   ```
+
+3. Enter the bootloader and start Android in its smaller storage. It asks for
+   `ERASE-ANDROID`:
+
+   ```sh
+   ./go room
+   ```
+
+   Go through Android's setup, choose *Continue without locking*, and turn off *System
+   Updater* again.
+4. Enter the bootloader and run `./go start`. When the phone says "Waiting for
+   fastboot", write Denial. It asks for `DENIAL`, and does not touch Android:
+
+   ```sh
+   ./go system
+   ```
+
+5. Enter the bootloader and start Denial with `./go start`.
+
+**The split went wrong?** Leave the phone on, in the install screen, and run
+`./go unsplit`. It puts the old partition table back from the copy on the computer.
+
+`./go` alone lists all steps. If one fails, `./go log` shows what the kernel says.
 
 ## First start
 
-The phone starts in setup. Skip Wi-Fi. After a minute at the home screen, check in
-the terminal that the start was marked successful:
+The phone starts in setup. Skip Wi-Fi, and remember the account name and password.
+After a minute at the home screen, check in the terminal that the start was marked
+successful:
 
 ```sh
 sudo slot-success status
@@ -112,22 +349,36 @@ Denial. `fastboot set_active b` gives it three new tries.
 - Kernel: hold a volume key while the phone starts, until the install screen
   appears. Then `fastboot flash boot boot.img` and `fastboot reboot`.
 
-## Back to Android
+## Switching between Android and Denial
+
+Enter the bootloader. For Android:
 
 ```sh
 fastboot set_active a
 fastboot reboot
 ```
 
-Android asks for a factory reset. **Never lock the bootloader while Denial is
-installed.** Install an official system first.
+For Denial:
+
+```sh
+fastboot set_active b
+fastboot reboot
+```
+
+The phone keeps starting the one you chose. If Denial was installed alone, Android asks
+for a factory reset, and that erases Denial.
+
+## Removing Denial
+
+Install GrapheneOS again with its web installer. It also joins a split storage again,
+and erases both systems. **Never lock the bootloader before that is done.**
 
 ## Source
 
 - Kernel: [linux-perpetua](https://github.com/PunkUnity/linux-perpetua/tree/komodo), branch `komodo`
 - Device: [phonewave](https://github.com/PunkUnity/phonewave/tree/komodo/devices/komodo), branch `komodo`
 
-The kernel is GPL-2.0.
+The kernel is GPL-2.0, the scripts are [MIT](scripts/LICENSE).
 
 ## Credits
 

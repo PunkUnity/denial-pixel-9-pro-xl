@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""zip-part URL NAME...: takes single files out of a big zip on a server, without the rest."""
+import io
+import subprocess
+import sys
+import zipfile
+
+
+class Remote(io.RawIOBase):
+    def __init__(self, url):
+        head = subprocess.run(["curl", "-sfIL", "-m", "60", url], capture_output=True, text=True).stdout.lower()
+        sizes = [line.split()[1] for line in head.splitlines() if line.startswith("content-length")]
+        if not sizes:
+            sys.exit("zip-part: the server does not answer")
+        self.url, self.size, self.at, self.kept = url, int(sizes[-1]), 0, (0, b"")
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, offset, whence=0):
+        self.at = (0, self.at, self.size)[whence] + offset
+        return self.at
+
+    def part(self, first, last):
+        for _ in range(4):
+            r = subprocess.run(["curl", "-sfL", "-m", "300", "-r", f"{first}-{last}", self.url], capture_output=True)
+            if r.returncode == 0 and len(r.stdout) == last - first + 1:
+                return r.stdout
+        sys.exit("zip-part: the download broke off")
+
+    def readinto(self, buffer):
+        count = min(len(buffer), self.size - self.at)
+        if count <= 0:
+            return 0
+        start, data = self.kept
+        if not (start <= self.at and self.at + count <= start + len(data)):
+            start = self.at
+            data = self.part(start, min(self.size, start + max(count, 8 << 20)) - 1)
+            self.kept = (start, data)
+        buffer[:count] = data[self.at - start:self.at - start + count]
+        self.at += count
+        return count
+
+
+archive = zipfile.ZipFile(io.BufferedReader(Remote(sys.argv[1]), 1 << 20))
+for name in sys.argv[2:]:
+    found = [i for i in archive.infolist() if i.filename.rsplit("/", 1)[-1] == name]
+    if len(found) != 1:
+        sys.exit(f"zip-part: {name} is in there {len(found)} times")
+    with archive.open(found[0]) as source, open(name, "wb") as out:
+        while data := source.read(1 << 22):
+            out.write(data)
+    print(f"    {name}")

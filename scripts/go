@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# One short command for every step of the guide: bash go STEP
+D=$(cd "$(dirname "$0")" && pwd -P)
+case ${1:-} in
+get) exec bash "$D/steps/get.sh" ;;
+unlock | check | write | start | room | whole | system | android) exec bash "$D/steps/flash.sh" "$D/files" "$1" ;;
+log | backup | split | unsplit | status) exec bash "$D/steps/rescue.sh" "$@" ;;
+esac
+[[ -z ${1:-} ]] || printf '\e[1;31mThere is no step "%s".\e[0m\n' "$1"
+cat <<'T'
+Part 1, Denial Mobile alone:
+  get       download everything and check it. Touches no phone
+  unlock    unlock the bootloader. Erases the phone
+  check     look at everything, change nothing
+  write     put Denial's startup on side B
+  start     start side B
+  log       from the rescue: what the kernel says
+  backup    from the rescue: copy what only this phone has
+  system    from the rescue: put Denial Mobile on the phone
+  status    from the running Denial: did everything start
+Part 2, Android beside it:
+  split     from the rescue: give Denial its own storage
+  room      start Android in its smaller storage
+Ways back:
+  android   start Android again
+  unsplit   from the rescue: make the storage one piece again
+  whole     after unsplit: start Android in the whole storage
+T
+[[ -z ${1:-} ]]

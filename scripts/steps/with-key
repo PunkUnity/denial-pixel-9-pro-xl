@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""with-key INIT_BOOT KEY.pub OUTPUT
+
+Denial's published init_boot lets nobody into its rescue over SSH until a
+system is installed. This writes a copy that lets in the owner of one key.
+Denial's own part stays byte for byte; a second small archive with the key
+follows it, which Linux unpacks over the first. The checksum in the image's
+footer is made new. Python is all it needs.
+"""
+import hashlib
+import struct
+import sys
+
+PAGE = 4096
+
+
+def cpio(entries):
+    out = b""
+    for number, (name, mode, data) in enumerate(entries + [("TRAILER!!!", 0, b"")], 1):
+        name = name.encode() + b"\0"
+        fields = (number, mode, 0, 0, 2 if mode >> 12 == 4 else 1, 0, len(data), 0, 0, 0, 0, len(name), 0)
+        head = b"070701" + b"".join(b"%08X" % f for f in fields) + name
+        out += head + b"\0" * (-len(head) % 4) + data + b"\0" * (-len(data) % 4)
+    return out
+
+
+def lz4_legacy(data):
+    """One block of literals, which every LZ4 reader takes."""
+    assert 15 <= len(data) < 1 << 16
+    more, size = len(data) - 15, b""
+    while more >= 255:
+        more, size = more - 255, size + b"\xff"
+    block = b"\xf0" + size + bytes([more]) + data
+    return b"\x02\x21\x4c\x18" + struct.pack("<I", len(block)) + block
+
+
+def add(image, key):
+    words = key.split()
+    if len(words) < 2 or not words[0].startswith(("ssh-", "ecdsa-", "sk-")) or "\n" in key.strip():
+        sys.exit("with-key: this is not one public SSH key")
+    if image[:8] != b"ANDROID!" or struct.unpack_from("<I", image, 40)[0] != 4 or struct.unpack_from("<I", image, 8)[0]:
+        sys.exit("with-key: this is not an init_boot image")
+    size = struct.unpack_from("<I", image, 12)[0]
+    ramdisk = image[PAGE:PAGE + size]
+    magic, major, _, _, offset, length = struct.unpack(">4sIIQQQ", image[-64:-28])
+    if magic != b"AVBf" or major != 1 or ramdisk[:4] != b"\x02\x21\x4c\x18":
+        sys.exit("with-key: this init_boot is not made the way it was expected")
+    ramdisk += lz4_legacy(cpio([("root/.ssh", 0o40700, b""),
+                                ("root/.ssh/authorized_keys", 0o100600, key.strip().encode() + b"\n")]))
+    header = bytearray(image[:PAGE])
+    struct.pack_into("<I", header, 12, len(ramdisk))
+    body = bytes(header) + ramdisk + b"\0" * (-len(ramdisk) % PAGE)
+
+    # The footer's one hash: over salt and body. It is unsigned, algorithm 0
+    blob = bytearray(image[offset:offset + length])
+    signature, kinds = struct.unpack_from(">I", blob, 28)[0], struct.unpack_from(">QQ", blob, 96)
+    start = 256 + struct.unpack_from(">Q", blob, 12)[0]
+    if blob[:4] != b"AVB0" or signature:
+        sys.exit("with-key: the footer is signed, this tool cannot make it again")
+    at, end, done = start + kinds[0], start + kinds[0] + kinds[1], 0
+    while at < end:
+        tag, follow = struct.unpack_from(">QQ", blob, at)
+        if tag == 2:
+            name, salt, digest = struct.unpack_from(">III", blob, at + 56)
+            if bytes(blob[at + 24:at + 56]).rstrip(b"\0") != b"sha256" or digest != 32:
+                sys.exit("with-key: the footer uses another checksum")
+            data = at + 132 + name
+            struct.pack_into(">Q", blob, at + 16, len(body))
+            blob[data + salt:data + salt + 32] = hashlib.sha256(bytes(blob[data:data + salt]) + body).digest()
+            done += 1
+        at += 16 + follow
+    if done != 1 or len(body) + length + 64 > len(image):
+        sys.exit("with-key: the key does not fit into this image")
+    out = body + bytes(blob)
+    footer = struct.pack(">4sIIQQQ", b"AVBf", 1, 0, len(body), len(body), length) + b"\0" * 28
+    return out + b"\0" * (len(image) - len(out) - 64) + footer
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    with open(sys.argv[1], "rb") as f, open(sys.argv[2]) as k:
+        new = add(f.read(), k.read())
+    with open(sys.argv[3], "wb") as f:
+        f.write(new)
