@@ -9,21 +9,24 @@ Android stays on slot A, Denial runs from slot B.
 
 | Component | Status |
 | --- | --- |
-| Boot | Works, through setup to the home screen |
-| Display | Works |
+| Boot | Works, also beside Android |
+| Display, brightness | Works, 60 Hz |
 | Touch | Works |
 | Storage, USB | Works |
-| Battery level | Works |
-| Charging | Untested, limited to 4.2 V and about 1.1 A |
-| GPU, brightness | Untested |
-| Flashlight | Untested |
-| Wi-Fi, Bluetooth | Not working yet |
-| Audio | Not working yet |
-| Calls, mobile data | Not working yet |
+| Battery, charging | Works |
+| Wi-Fi | Works * |
+| Vibration | Works * |
+| Bluetooth | Starts *, pairing not tested yet |
+| Updates with `pacman` | Work |
+| GPU, flashlight | Not checked yet |
 | Cameras | Not working yet |
+| Audio | Not working yet |
+| Calls, mobile data, GPS | Not working yet |
 | Fingerprint | Not working yet |
-| Vibration | Not working yet |
 | Suspend | Not working yet |
+
+\* Needs a newer kernel than the download on this page, `komodo-boot-4`. The code is
+in the [source](#source), and the next download has it.
 
 Tested on one phone, board `MP1.0`, since 31 December 2026. This list changes as
 parts start to work.
