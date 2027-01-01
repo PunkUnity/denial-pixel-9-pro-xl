@@ -13,7 +13,7 @@ Android stays on slot A, Denial runs from slot B.
 | --- | --- |
 | Boot | Works, also beside Android |
 | Display, brightness | Works, 60 Hz |
-| Touch | Works |
+| Touch, double tap to wake | Work |
 | Storage, USB | Works |
 | Battery, charging | Works |
 | Wi-Fi | Works |
@@ -22,7 +22,8 @@ Android stays on slot A, Denial runs from slot B.
 | Updates with `pacman` | Work |
 | GPU, flashlight | Work |
 | Cameras | All four work, after [one extra step](#cameras) |
-| Audio | Not working yet |
+| Speakers, volume | Work, after [one extra step](#sound-and-rotation) |
+| Rotation, light sensor | Work, after the same step |
 | Modem | Starts and reads the SIM, [not in a network yet](https://github.com/PunkUnity/phonewave/tree/komodo/devices/komodo#modem) |
 | Calls, GPS | Not working yet |
 | Fingerprint | Not working yet |
@@ -77,7 +78,7 @@ All commands are typed in a terminal on the computer.
 
 | File | Take from it |
 | --- | --- |
-| [komodo-boot-11.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-11/komodo-boot-11.zip) | `boot.img` |
+| [komodo-boot-14.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-14/komodo-boot-14.zip) | `boot.img` |
 | [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img`, `userdata.img` |
 | [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img`, `vendor_kernel_boot.img` |
 
@@ -263,8 +264,8 @@ free space. The script is in the folder [scripts](scripts), and the download has
 kernel with it. `./go get` fetches the rest:
 
 ```sh
-curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-11/komodo-scripts-11.zip
-unzip komodo-scripts-11.zip
+curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-14/komodo-scripts-14.zip
+unzip komodo-scripts-14.zip
 cd denial-komodo
 ./go get
 ```
@@ -346,6 +347,21 @@ sudo slot-success status
 
 The bootloader tries slot B three times and then starts Android, which may erase
 Denial. `fastboot set_active b` gives it three new tries.
+
+## Sound and rotation
+
+The speakers and the motion sensors hang off a processor of their own, which Denial
+does not start until you switch it on. Do it once, in the terminal on the phone:
+
+```sh
+sudo mkdir -p /var/lib/komodo-sound
+sudo touch /var/lib/komodo-sound/on
+sudo systemctl reboot
+```
+
+Automatic rotation is off in Denial at first. The rotation button in the quick settings
+turns it on. The sound plays through the makers' speaker protection, with your phone's own
+calibration. To switch it all off again, remove the file `on` and restart.
 
 ## Cameras
 
@@ -454,6 +470,17 @@ name of its author.
   [first Linux on this phone](https://github.com/luisyr1/komodo-postmarketos)
 - Lef, saiththerobo, Gr-linkk and Alejandro Garcia: fixes for Wi-Fi, Bluetooth, the
   clock and SPI
+
+**Sound, sensors, touch:**
+
+- [Denial](https://github.com/denialwm/linux-perpetua): the Pixel 6's sound processor
+  drivers, which this phone's are built on, and the sensor service
+- Lef: the SPI fix the speaker amplifiers need
+- marksikorsky: the speaker amplifiers in the device tree
+- W4HO: Trusty, which starts the sound processor
+- coffeecode: the touchscreen driver, and Wi-Fi after sleep
+- Aaexy: [two Wi-Fi power fixes](https://github.com/omamobile/linux-omamobile/pull/472)
+- Google's published drivers: how the touch chip finds taps by itself
 
 **Cameras,** in Denial's camera service:
 
