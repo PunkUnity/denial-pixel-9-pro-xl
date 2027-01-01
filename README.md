@@ -18,8 +18,8 @@ Android stays on slot A, Denial runs from slot B.
 | Vibration | Works |
 | Bluetooth | Starts, pairing not tested yet |
 | Updates with `pacman` | Work |
-| GPU, flashlight | Not checked yet |
-| Cameras | Not working yet |
+| GPU, flashlight | Work |
+| Cameras | All four work, after [one extra step](#cameras) |
 | Audio | Not working yet |
 | Calls, mobile data, GPS | Not working yet |
 | Fingerprint | Not working yet |
@@ -74,7 +74,7 @@ All commands are typed in a terminal on the computer.
 
 | File | Take from it |
 | --- | --- |
-| [komodo-boot-6.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-6/komodo-boot-6.zip) | `boot.img` |
+| [komodo-boot-9.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-9/komodo-boot-9.zip) | `boot.img` |
 | [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img`, `userdata.img` |
 | [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img`, `vendor_kernel_boot.img` |
 
@@ -260,8 +260,8 @@ free space. The script is in the folder [scripts](scripts), and the download has
 kernel with it. `./go get` fetches the rest:
 
 ```sh
-curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-6/komodo-scripts-6.zip
-unzip komodo-scripts-6.zip
+curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-9/komodo-scripts-9.zip
+unzip komodo-scripts-9.zip
 cd denial-komodo
 ./go get
 ```
@@ -344,6 +344,56 @@ sudo slot-success status
 The bootloader tries slot B three times and then starts Android, which may erase
 Denial. `fastboot set_active b` gives it three new tries.
 
+## Cameras
+
+The cameras need five files with Google's settings for them. They belong to Google,
+so they are in no download: you make them once from your own phone. This takes a few
+minutes and a computer with Linux, `python3`, `unzip` and `debugfs` (in `e2fsprogs`).
+Nothing else needs these files.
+
+**Let the computer into the phone.** Hold a volume key while the phone starts, until
+the install screen appears. Then send it your SSH key:
+
+```sh
+fastboot flash ssh-key ~/.ssh/id_ed25519.pub
+fastboot reboot
+```
+
+Leave the cable in and unlock the phone once it has started. In the commands below,
+write the account name you chose on the phone in place of `NAME`.
+
+**Get the tool and the phone's camera library,** 300 MB, in a new, empty folder:
+
+```sh
+base=https://raw.githubusercontent.com/omamobile/omamobile/f3aeb4b79a40a16c2b2f149f56b83c21af7ddb7c/tools
+curl -fLO $base/extract-camera-data
+curl -fLO $base/camera-requirements.txt
+curl -fLO https://raw.githubusercontent.com/PunkUnity/phonewave/komodo/devices/komodo/boot/camera-data
+python3 -m venv env
+. env/bin/activate
+pip install --require-hashes --only-binary :all: -r camera-requirements.txt
+scp NAME@10.77.71.2:/run/stock-firmware/vendor/apex/com.google.pixel.camera.hal.apex .
+```
+
+**Make the files.** It has to end with "five files in camera-files":
+
+```sh
+bash camera-data extract-camera-data com.google.pixel.camera.hal.apex camera-files
+```
+
+**Put them on the phone** and restart it. This asks for the phone's password:
+
+```sh
+scp camera-files/*.bin NAME@10.77.71.2:/tmp/
+ssh -t NAME@10.77.71.2 'sudo install -Dm644 -t /usr/lib/firmware/updates/google/zumapro-camera /tmp/komodo-*.bin && sudo systemctl reboot'
+```
+
+Then open the Camera app. Updates leave the files alone. Keep them to yourself.
+
+Photos from boot image 9 are still pale. Colours, contrast and lens shading are tuned
+by now: they are in the source and come with the next boot image. The telephoto and
+the front camera cannot focus yet.
+
 ## Updating
 
 - Denial: `sudo pacman -Syu`, once the phone is online. Run it twice the first time: the
@@ -384,9 +434,40 @@ The kernel is GPL-2.0, the scripts are [MIT](scripts/LICENSE).
 
 ## Credits
 
+Most of this port is the work of others. Every commit in the two branches keeps the
+name of its author.
+
+**Kernel,** nearly all from
+[linux-omamobile](https://github.com/omamobile/linux-omamobile):
+
+- W4HO: most of the Tensor G4 support and its device tree bindings, from clocks, power
+  and storage to the charger and the camera receiver. Parts of it with Colin Lundholm,
+  DarekM, den-kloot and voidetnox
+- marksikorsky: this phone's device tree, its camera sensors, and charging by
+  temperature and port
+- Brett-Michael Green: PCIe and USB of the Tensor G3 and G4, and Wi-Fi
+- Derek Ross: Wi-Fi, USB-C, and the camera drivers that this phone's are built on
+- Nate Crawford: the sensor driver's C-PHY support, which three of the cameras need
+- Luisyr: the display panel, the Wi-Fi and Bluetooth chip, and the
+  [first Linux on this phone](https://github.com/luisyr1/komodo-postmarketos)
+- Lef, saiththerobo, Gr-linkk and Alejandro Garcia: fixes for Wi-Fi, Bluetooth, the
+  clock and SPI
+
+**Cameras,** in Denial's camera service:
+
+- [coffeecode](https://github.com/denialwm/phonewave/pull/72): support for Google's camera
+  receiver
+- Doctor Logix: the camera service's fix for white edges
+- marksikorsky: [lens shading](https://github.com/omamobile/omamobile/pull/1539), measured on
+  a Pixel 9 Pro XL
+- Magnus Eickhoff: [colours](https://github.com/omamobile/omamobile/pull/1336) of the Pixel
+  9a's main camera, used for this one's
+- Martin Farias: colours of the Zenfone 9's Sony camera, used for the three Sony ones
+- [Omamobile](https://github.com/omamobile/omamobile): the tool that makes the camera files
+
+**Systems:**
+
 - [Denial](https://github.com/denialwm): Denial Mobile, Perpetua and Phonewave
-- W4HO, marksikorsky and the other authors of
-  [linux-omamobile](https://github.com/omamobile/linux-omamobile): Tensor G4 support
-- [luisyr1](https://github.com/luisyr1/komodo-postmarketos): the first Linux on this phone
+- [GrapheneOS](https://grapheneos.org): the Android beside it, and the startup files
 
 By PunkUnity. Made with a lot of help from Claude.
