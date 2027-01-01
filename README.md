@@ -14,9 +14,9 @@ Android stays on slot A, Denial runs from slot B.
 | Touch | Works |
 | Storage, USB | Works |
 | Battery, charging | Works |
-| Wi-Fi | Works * |
-| Vibration | Works * |
-| Bluetooth | Starts *, pairing not tested yet |
+| Wi-Fi | Works |
+| Vibration | Works |
+| Bluetooth | Starts, pairing not tested yet |
 | Updates with `pacman` | Work |
 | GPU, flashlight | Not checked yet |
 | Cameras | Not working yet |
@@ -24,9 +24,6 @@ Android stays on slot A, Denial runs from slot B.
 | Calls, mobile data, GPS | Not working yet |
 | Fingerprint | Not working yet |
 | Suspend | Not working yet |
-
-\* Needs a newer kernel than the download on this page, `komodo-boot-4`. The code is
-in the [source](#source), and the next download has it.
 
 Tested on one phone, board `MP1.0`, since 31 December 2026. This list changes as
 parts start to work.
@@ -77,7 +74,7 @@ All commands are typed in a terminal on the computer.
 
 | File | Take from it |
 | --- | --- |
-| [komodo-boot-4.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-4/komodo-boot-4.zip) | `boot.img` |
+| [komodo-boot-6.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-6/komodo-boot-6.zip) | `boot.img` |
 | [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img`, `userdata.img` |
 | [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img`, `vendor_kernel_boot.img` |
 
@@ -263,8 +260,8 @@ free space. The script is in the folder [scripts](scripts), and the download has
 kernel with it. `./go get` fetches the rest:
 
 ```sh
-curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-4/komodo-scripts-4.zip
-unzip komodo-scripts-4.zip
+curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-6/komodo-scripts-6.zip
+unzip komodo-scripts-6.zip
 cd denial-komodo
 ./go get
 ```
@@ -335,7 +332,8 @@ Android keeps 60 GB and Denial gets the rest.
 
 ## First start
 
-The phone starts in setup. Skip Wi-Fi, and remember the account name and password.
+The phone starts in setup. Remember the account name and password you choose there.
+Wi-Fi can be set up in Settings afterwards.
 After a minute at the home screen, check in the terminal that the start was marked
 successful:
 
@@ -348,7 +346,8 @@ Denial. `fastboot set_active b` gives it three new tries.
 
 ## Updating
 
-- Denial: `sudo pacman -Syu`, once the phone is online.
+- Denial: `sudo pacman -Syu`, once the phone is online. Run it twice the first time: the
+  update adds a repository, and `pacman -S` refuses to work until its list is there.
 - Kernel: hold a volume key while the phone starts, until the install screen
   appears. Then `fastboot flash boot boot.img` and `fastboot reboot`.
 
