@@ -3,6 +3,8 @@
 [Denial Mobile](https://denialwm.org) on the Google Pixel 9 Pro XL: Google
 Tensor G4 (zumapro), Mali-G715, 16 GB RAM, UFS. The kernel is
 [linux-perpetua](https://github.com/PunkUnity/linux-perpetua/tree/komodo) 7.4.
+The phone's own files and services are in
+[phonewave](https://github.com/PunkUnity/phonewave/tree/komodo/devices/komodo).
 Android stays on slot A, Denial runs from slot B.
 
 ## Hardware status
@@ -21,7 +23,8 @@ Android stays on slot A, Denial runs from slot B.
 | GPU, flashlight | Work |
 | Cameras | All four work, after [one extra step](#cameras) |
 | Audio | Not working yet |
-| Calls, mobile data, GPS | Not working yet |
+| Modem | Starts and reads the SIM, [not in a network yet](https://github.com/PunkUnity/phonewave/tree/komodo/devices/komodo#modem) |
+| Calls, GPS | Not working yet |
 | Fingerprint | Not working yet |
 | Suspend | Not working yet |
 
@@ -74,7 +77,7 @@ All commands are typed in a terminal on the computer.
 
 | File | Take from it |
 | --- | --- |
-| [komodo-boot-9.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-9/komodo-boot-9.zip) | `boot.img` |
+| [komodo-boot-11.zip](https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-11/komodo-boot-11.zip) | `boot.img` |
 | [denial-mobile-2026.12.20.zip](https://packages.denialwm.org/images/denial-mobile-2026.12.20.zip) (2.4 GB) | `init_boot.img`, `userdata.img` |
 | [komodo-install-2026122600.zip](https://releases.grapheneos.org/komodo-install-2026122600.zip) | `dtbo.img`, `vendor_boot.img`, `vendor_kernel_boot.img` |
 
@@ -260,8 +263,8 @@ free space. The script is in the folder [scripts](scripts), and the download has
 kernel with it. `./go get` fetches the rest:
 
 ```sh
-curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-9/komodo-scripts-9.zip
-unzip komodo-scripts-9.zip
+curl -fLO https://github.com/PunkUnity/denial-pixel-9-pro-xl/releases/download/komodo-boot-11/komodo-scripts-11.zip
+unzip komodo-scripts-11.zip
 cd denial-komodo
 ./go get
 ```
@@ -390,9 +393,7 @@ ssh -t NAME@10.77.71.2 'sudo install -Dm644 -t /usr/lib/firmware/updates/google/
 
 Then open the Camera app. Updates leave the files alone. Keep them to yourself.
 
-Photos from boot image 9 are still pale. Colours, contrast and lens shading are tuned
-by now: they are in the source and come with the next boot image. The telephoto and
-the front camera cannot focus yet.
+The telephoto and the front camera cannot focus yet.
 
 ## Updating
 
@@ -441,10 +442,11 @@ name of its author.
 [linux-omamobile](https://github.com/omamobile/linux-omamobile):
 
 - W4HO: most of the Tensor G4 support and its device tree bindings, from clocks, power
-  and storage to the charger and the camera receiver. Parts of it with Colin Lundholm,
-  DarekM, den-kloot and voidetnox
-- marksikorsky: this phone's device tree, its camera sensors, and charging by
-  temperature and port
+  and storage to the charger, the camera receiver and the modem's PCIe. Parts of it
+  with Colin Lundholm, DarekM, den-kloot and voidetnox
+- marksikorsky: this phone's device tree, its camera sensors, charging by temperature
+  and port, and the finding that slower memory saves power with the screen off
+- den-kloot: the processors' deep idle state and their energy values
 - Brett-Michael Green: PCIe and USB of the Tensor G3 and G4, and Wi-Fi
 - Derek Ross: Wi-Fi, USB-C, and the camera drivers that this phone's are built on
 - Nate Crawford: the sensor driver's C-PHY support, which three of the cameras need
@@ -464,6 +466,14 @@ name of its author.
   9a's main camera, used for this one's
 - Martin Farias: colours of the Zenfone 9's Sony camera, used for the three Sony ones
 - [Omamobile](https://github.com/omamobile/omamobile): the tool that makes the camera files
+
+**Modem,** on Denial's own driver and services:
+
+- [coffeecode](https://github.com/denialwm/phonewave/pull/67): the start of the Pixel 7
+  Pro's modem, which this phone's is built on
+- [Magnus Eickhoff](https://github.com/omamobile/omamobile/pull/1184) and
+  [marksikorsky](https://github.com/omamobile/omamobile/pull/1537): the same modem in
+  Omamobile, on a Pixel 10a and on this phone
 
 **Systems:**
 
