@@ -121,17 +121,25 @@ phone() {
   want unlocked yes "unlocked"
   want version-bootloader "$BOOTLOADER" "the bootloader has the tested version"
   local board; board=$(value hw-revision)
-  [[ $board == MP* || $board == PVT* ]] || stop "board '${board:-unknown}': the kernel knows MP and PVT only"
+  [[ $board == MP1.0 || $board == PVT1.0 ]] || stop "board '${board:-unknown}': the kernel knows MP1.0 and PVT1.0 only"
   ok "board: $board"
 }
 no_update() { # an Android update that is not finished writes to side B
   local state; state=$(value snapshot-update-status)
-  [[ -z $state || $state == none ]] || stop "an Android update is not finished ($state). Start Android and let it finish"
-  ok "no Android update is under way"
+  if [[ -z $state ]]; then
+    ask "The phone does not say whether an Android update is under way. Go on only if Android has no update waiting for a restart." NO-UPDATE
+  elif [[ $state == none ]]; then ok "no Android update is under way"
+  else stop "an Android update is not finished ($state). Start Android and let it finish"; fi
 }
 gib() { # the size of a partition in whole GiB, 0 when the phone has none
   local size; size=$(value "partition-size:$1")
   [[ $size =~ ^(0x)?[0-9a-fA-F]+$ ]] && echo $((16#${size#0x} >> 30)) || echo 0
+}
+own() { # sets denial: the GiB of Denial's own partition, 0 when there is none. No answer is not "none"
+  denial=$(gib denial)
+  ((denial == 0)) || return 0
+  (($(gib userdata) > 0)) || stop "the phone does not say how its storage is divided. Plug the cable in again and run this step again"
+  denial=$(gib denial)
 }
 side_a() { # choosing a side clears its mark, and the system sets it again once it is up
   [[ $(value slot-successful:a) == yes ]] ||
@@ -224,8 +232,9 @@ start)
   else
     ask "Android on side A is not marked as working. If Denial does not start, there may be no Android to go back to without installing it again." NO-ANDROID
   fi
-  if (($(gib denial) > 0)); then
-    ok "Denial has $(gib denial) GiB of its own, Android $(gib userdata)"
+  own
+  if ((denial > 0)); then
+    ok "Denial has $denial GiB of its own, Android $(gib userdata)"
     ask "This starts side B with three fresh tries. When they are used up the phone starts Android." START-B
   else
     ask "This starts side B with three fresh tries. When they are used up the phone starts Android, which may erase a Denial that is installed." START-B
@@ -248,7 +257,8 @@ whole)
   phone
   no_update
   want slot-unbootable:a no "side A can start"
-  (($(gib denial) == 0)) || stop "Denial still has its own storage. Run the step unsplit first, in Denial's rescue"
+  own
+  ((denial == 0)) || stop "Denial still has its own storage. Run the step unsplit first, in Denial's rescue"
   ok "the storage is one piece, $(gib userdata) GiB"
   empty_android
   ;;
@@ -259,12 +269,13 @@ system)
   want denial-install yes "in Denial's rescue"
   want product "Google Pixel 9 Pro XL" "it is a Pixel 9 Pro XL"
   want current-slot b "started from side B"
-  if (($(gib denial) > 0)); then
-    ok "Denial has $(gib denial) GiB of its own"
+  own
+  if ((denial > 0)); then
+    ok "Denial has $denial GiB of its own"
     ask "This puts Denial into its own partition and erases what is there. Android's storage is not touched." DENIAL
     wait=3600 must flash denial "$folder/userdata.img"
   else
-    ask "This erases the data area of the phone and puts Denial there." ERASE-DATA
+    ask "The storage is NOT split: Denial has no partition of its own. This erases Android's data and apps and puts Denial in their place. To keep Android, stop here and do the step split first." ERASE-DATA
     wait=3600 must flash userdata "$folder/userdata.img"
   fi
   [[ ! -s $folder/phone.pub ]] || must flash ssh-key "$folder/phone.pub"
@@ -277,7 +288,8 @@ android)
   not_rescue
   want product komodo "it is a Pixel 9 Pro XL"
   want is-userspace no "in Google's bootloader"
-  if (($(gib denial) > 0)); then
+  own
+  if ((denial > 0)); then
     ask "This goes back to Android on side A. Denial stays in its own partition." SIDE-A
   else
     ask "This goes back to Android on side A. Once Denial is in the data area, Android erases it or asks for a factory reset. Copy off what you need first." SIDE-A

@@ -164,7 +164,9 @@ tr '\0' '\n' < /proc/device-tree/compatible | grep -q '^google,.*komodo$' ||
 	{ echo "this is not a Pixel 9 Pro XL" >&2; exit 1; }
 part=
 for b in /sys/class/block/sd*; do
-	if grep -qx PARTNAME=userdata $b/uevent; then part=$b; fi
+	grep -qx PARTNAME=userdata $b/uevent || continue
+	[ -z "$part" ] || { echo "the phone has two partitions named userdata" >&2; exit 1; }
+	part=$b
 done
 [ -n "$part" ] || { echo "the rescue sees no userdata partition. When the table is damaged and the phone has restarted since, only an Android installer writes it again" >&2; exit 1; }
 sys=$(dirname $(readlink -f $part)); disk=/dev/${sys##*/}
@@ -309,7 +311,9 @@ def main():
         new = load(a.what, phone.blocks)
         need(not new.get("denial"), "the saved table is not one from before a split")
         new.ours()
-        need(all(disk == new.main[9] for disk in phone.disks()), "the saved table is another disk's")
+        disks = list(phone.disks())
+        need(disks, "neither table on the phone says which disk it is, so the saved one cannot be matched to it")
+        need(all(disk == new.main[9] for disk in disks), "the saved table is another disk's")
         if old:
             need(old.get("denial"), "this phone has no denial partition")
         others = old.others() if old else sorted(p for p in phone.seen if p[2] not in ("userdata", "denial"))
